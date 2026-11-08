@@ -9,7 +9,11 @@ export type NotificationType =
   | 'POINTS_EXPIRING'
   | 'POINTS_EXPIRED'
   | 'BOUTIQUE_EXPIRING'
-  | 'BOUTIQUE_EXPIRED';
+  | 'BOUTIQUE_EXPIRED'
+  // Recherches confiées validées par l'administration (08/11/2026)
+  | 'RESEARCH_PENDING'
+  | 'RESEARCH_VALIDATED'
+  | 'RESEARCH_REJECTED';
 
 @Injectable()
 export class NotificationService {

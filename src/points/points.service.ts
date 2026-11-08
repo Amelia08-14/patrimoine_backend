@@ -127,6 +127,8 @@ export class PointsService {
     await assertAccountVerified(this.prisma, userId);
     const research = await this.prisma.entrustedResearch.findFirst({ where: { id: researchId, userId } });
     if (!research) throw new NotFoundException('Recherche introuvable');
+    // Une recherche pas encore validée (ou refusée) n'est pas publique : l'actualiser n'aurait aucun effet.
+    if (research.status !== 'VALIDATED') throw new BadRequestException({ statusCode: 400, code: 'RESEARCH_NOT_VALIDATED', message: "Cette recherche n'est pas encore validée par l'administration." });
     await this.assertRefreshCooldown({ researchId, action: 'BOOST_RESEARCH' });
 
     const balance = await this.getBalance(userId);

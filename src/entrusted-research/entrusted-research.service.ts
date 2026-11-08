@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { ResearchStatus, UserType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEntrustedResearchDto } from './dto/create-entrusted-research.dto';
 import { NotificationService } from '../notification/notification.service';
@@ -25,6 +26,8 @@ export class EntrustedResearchService {
     if (createDto.realEstateType && LOCKED_RESEARCH_CATEGORIES.includes(createDto.realEstateType)) {
       throw new BadRequestException('Cette catégorie est momentanément indisponible.');
     }
+    // Une recherche confiée est créée EN ATTENTE (status PENDING par défaut) : elle n'apparaît dans
+    // /demandes qu'après validation par l'administration (08/11/2026), comme une annonce.
     const research = await this.prisma.entrustedResearch.create({
       data: {
         ...createDto,
@@ -32,11 +35,28 @@ export class EntrustedResearchService {
       },
     });
 
-    // Notifie les propriétaires d'annonces validées qui correspondent (même transaction, et même
-    // wilaya si précisée) — best-effort, ne doit jamais faire échouer la création de la recherche.
-    // Simplification assumée : le rapprochement se fait sur transaction + ville, pas sur la
-    // catégorie précise de bien (qui demanderait de dupliquer côté back le mapping
-    // propertyType -> catégorie qui n'existe aujourd'hui que côté front, dans propertyTypes.ts).
+    // Prévient l'administration qu'une recherche attend sa validation (best-effort).
+    try {
+      const admins = await this.prisma.user.findMany({ where: { userType: UserType.ADMIN }, select: { id: true } });
+      for (const a of admins) {
+        await this.notificationService.create(
+          a.id,
+          'RESEARCH_PENDING',
+          'Nouvelle recherche confiée à valider',
+          (research.title || research.comment || '').slice(0, 140),
+          '/admin/researches',
+        );
+      }
+    } catch { /* best-effort */ }
+
+    return research;
+  }
+
+  // Notifie les propriétaires d'annonces validées qui correspondent (même transaction, et même
+  // wilaya si précisée) — appelée À LA VALIDATION de la recherche (avant le 08/11/2026 : à la
+  // création), best-effort. Simplification assumée : le rapprochement se fait sur transaction +
+  // ville, pas sur la catégorie précise de bien (mapping propertyType -> catégorie côté front seulement).
+  private async notifyMatchingOwners(research: { transaction: any; userId: number | null; cityId: number | null; comment: string | null }) {
     try {
       const candidates = await this.prisma.announce.findMany({
         where: {
@@ -51,7 +71,6 @@ export class EntrustedResearchService {
         distinct: ['userId'],
         take: 25,
       });
-
       for (const c of candidates) {
         await this.notificationService.create(
           c.userId,
@@ -61,10 +80,59 @@ export class EntrustedResearchService {
           '/demandes',
         );
       }
-    } catch (e) {
-      // Silencieux — ne bloque jamais la création de la recherche.
-    }
+    } catch { /* best-effort */ }
+  }
 
+  // --- Administration (/admin/researches) ---
+
+  async assertAdmin(userId: number) {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { userType: true } });
+    if (u?.userType !== UserType.ADMIN) throw new UnauthorizedException('Accès réservé à l\'administration.');
+  }
+
+  // Liste complète pour l'admin (coordonnées incluses : l'admin doit pouvoir contacter le demandeur).
+  async adminList(status?: string) {
+    const where = status && (Object.values(ResearchStatus) as string[]).includes(status) ? { status: status as ResearchStatus } : undefined;
+    const researches = await this.prisma.entrustedResearch.findMany({
+      where,
+      include: { user: { select: { ...RESEARCH_PUBLIC_USER_SELECT, email: true, phone: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const enriched = await this.enrich(researches);
+    // Admin : plus récentes d'abord par date de dépôt (pas par dernière actualisation).
+    return enriched.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  async adminPendingCount() {
+    return { count: await this.prisma.entrustedResearch.count({ where: { status: ResearchStatus.PENDING } }) };
+  }
+
+  async adminSetStatus(id: number, status: 'VALIDATED' | 'REJECTED', reason?: string) {
+    const existing = await this.prisma.entrustedResearch.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Demande introuvable');
+    const research = await this.prisma.entrustedResearch.update({
+      where: { id },
+      data: status === 'VALIDATED'
+        ? { status: ResearchStatus.VALIDATED, statusReason: null, validatedAt: new Date() }
+        : { status: ResearchStatus.REJECTED, statusReason: reason?.trim() || null },
+    });
+    if (research.userId) {
+      try {
+        await this.notificationService.create(
+          research.userId,
+          status === 'VALIDATED' ? 'RESEARCH_VALIDATED' : 'RESEARCH_REJECTED',
+          status === 'VALIDATED'
+            ? `Votre recherche n°${research.id} a été validée`
+            : `Votre recherche n°${research.id} a été refusée`,
+          status === 'VALIDATED'
+            ? 'Elle est désormais visible dans les demandes en cours.'
+            : (research.statusReason || 'Contactez le support pour en connaître la raison.'),
+          status === 'VALIDATED' ? `/demandes/${research.id}` : '/profile/researches',
+        );
+      } catch { /* best-effort */ }
+    }
+    // Première validation seulement : on prévient les propriétaires d'annonces qui correspondent.
+    if (status === 'VALIDATED' && existing.status !== ResearchStatus.VALIDATED) await this.notifyMatchingOwners(research);
     return research;
   }
 
@@ -75,12 +143,14 @@ export class EntrustedResearchService {
   }
 
   async count() {
-    return { count: await this.prisma.entrustedResearch.count() };
+    return { count: await this.prisma.entrustedResearch.count({ where: { status: ResearchStatus.VALIDATED } }) };
   }
 
   async findAll(userId?: number) {
     const researches = await this.prisma.entrustedResearch.findMany({
-      where: userId ? { userId } : undefined,
+      // Public : uniquement les recherches validées par l'administration ; « mes recherches » : toutes,
+      // avec leur statut (en attente / validée / refusée).
+      where: userId ? { userId } : { status: ResearchStatus.VALIDATED },
       include: {
         // Mêmes champs publics que l'auteur d'une annonce (cartes /demandes identiques à /announces :
         // photo du particulier ou logo du professionnel) — jamais email/téléphone ici.
@@ -100,7 +170,8 @@ export class EntrustedResearchService {
       where: { id },
       include: { user: { select: RESEARCH_PUBLIC_USER_SELECT } },
     });
-    if (!research) throw new NotFoundException('Demande introuvable');
+    // Une recherche non validée n'est pas publique.
+    if (!research || research.status !== ResearchStatus.VALIDATED) throw new NotFoundException('Demande introuvable');
     const [enriched] = await this.enrich([research]);
     return { ...this.stripPii(enriched), ownerId: research.userId };
   }

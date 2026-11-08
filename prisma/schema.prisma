@@ -625,7 +625,21 @@ model EntrustedResearch {
   refreshDate      DateTime?
   pointUsages      PointUsage[]
 
+  // Validation par l'administration (08/11/2026) : une recherche confiée n'apparaît dans /demandes
+  // qu'une fois VALIDATED, comme une annonce. Les recherches antérieures ont été passées à VALIDATED
+  // par la migration (elles étaient déjà publiques).
+  status           ResearchStatus @default(PENDING)
+  statusReason     String?  @db.Text // motif communiqué au demandeur en cas de refus
+  validatedAt      DateTime?
+
+  @@index([status])
   @@map("entrusted_research")
+}
+
+enum ResearchStatus {
+  PENDING
+  VALIDATED
+  REJECTED
 }
 
 // --- Contenu du site (géré depuis l'administration) ---

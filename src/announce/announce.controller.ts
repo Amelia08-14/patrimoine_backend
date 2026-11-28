@@ -7,6 +7,7 @@ import { extname } from 'path';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertAccountVerified } from '../users/account-verification';
+import { getJwtSecret } from '../auth/jwt-secret';
 
 @Controller('announces')
 export class AnnounceController {
@@ -114,7 +115,7 @@ export class AnnounceController {
     if (auth?.startsWith('Bearer ')) {
       try {
         const jwt = require('jsonwebtoken');
-        const payload = jwt.verify(auth.slice(7), 'SECRET_KEY_A_CHANGER_EN_PROD');
+        const payload = jwt.verify(auth.slice(7), getJwtSecret());
         reporterId = payload?.sub;
       } catch { /* signalement anonyme si le token est absent/invalide */ }
     }

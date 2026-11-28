@@ -1,3 +1,4 @@
+import './load-env';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
@@ -15,13 +16,19 @@ async function bootstrap() {
   }));
   
   // Activer CORS pour autoriser le frontend
+  // CORS_ORIGINS : liste d'origines autorisées séparées par des virgules (ex. https://patrimoine-immobilier.dz).
+  // Sans cette variable, toutes les origines sont acceptées (développement).
+  const corsOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
   app.enableCors({
-    origin: true, // Autorise toutes les origines en développement
+    origin: corsOrigins.length ? corsOrigins : true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
 
   await app.listen(process.env.PORT ?? 8000);
-  console.log('Listening on 8000');
+  console.log(`Listening on ${process.env.PORT ?? 8000}`);
 }
 bootstrap();

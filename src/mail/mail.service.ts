@@ -24,6 +24,10 @@ export class MailService {
       auth: process.env.SMTP_USER
         ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? '' }
         : undefined,
+      // Échouer vite si le serveur SMTP est injoignable (port bloqué, etc.)
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 20000,
     });
     return this.transporter;
   }

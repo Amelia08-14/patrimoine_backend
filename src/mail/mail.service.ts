@@ -3,8 +3,11 @@ import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 
 /**
- * Envoi d'emails via SMTP (variables SMTP_* du .env).
- * Sans SMTP_HOST, les emails sont seulement écrits dans les logs (comportement de développement).
+ * Envoi d'emails.
+ * - Si BREVO_API_KEY est défini : envoi par l'API HTTPS de Brevo (port 443), utile quand l'hébergeur
+ *   bloque les ports SMTP sortants. L'expéditeur est MAIL_FROM (adresse validée dans Brevo).
+ * - Sinon : envoi via SMTP (variables SMTP_* du .env).
+ * Sans aucun des deux, les emails sont seulement écrits dans les logs (comportement de développement).
  */
 @Injectable()
 export class MailService {
@@ -38,6 +41,9 @@ export class MailService {
 
   /** Envoie un email. Ne lève jamais d'erreur : renvoie false si l'envoi échoue. */
   async send(to: string, subject: string, text: string, html?: string): Promise<boolean> {
+    const brevoKey = process.env.BREVO_API_KEY?.trim();
+    if (brevoKey) return this.sendWithBrevo(brevoKey, to, subject, text, html);
+
     const transporter = this.getTransporter();
     if (!transporter) {
       this.logger.warn(`SMTP non configuré, email non envoyé à ${to} : "${subject}"\n${text}`);
@@ -58,6 +64,43 @@ export class MailService {
     }
   }
 
+  private async sendWithBrevo(
+    apiKey: string,
+    to: string,
+    subject: string,
+    text: string,
+    html?: string,
+  ): Promise<boolean> {
+    const from = parseAddress(process.env.MAIL_FROM || process.env.SMTP_USER || '');
+    if (!from.email) {
+      this.logger.error(`MAIL_FROM manquant : impossible d'envoyer "${subject}" à ${to} via Brevo`);
+      return false;
+    }
+    try {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
+          sender: from.name ? { email: from.email, name: from.name } : { email: from.email },
+          to: [{ email: to }],
+          subject,
+          textContent: text,
+          ...(html && { htmlContent: html }),
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        this.logger.error(`Échec d'envoi Brevo de l'email "${subject}" à ${to} : HTTP ${res.status} ${body}`);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      this.logger.error(`Échec d'envoi Brevo de l'email "${subject}" à ${to}`, err instanceof Error ? err.stack : String(err));
+      return false;
+    }
+  }
+
   async sendActivation(to: string, firstName: string | null | undefined, activationKey: string): Promise<boolean> {
     const link = `${this.frontendUrl}/auth/activate?key=${encodeURIComponent(activationKey)}`;
     const name = firstName?.trim() || 'Cher client';
@@ -74,6 +117,13 @@ export class MailService {
       `<p>Patrimoine Immobilier</p>`;
     return this.send(to, subject, text, html);
   }
+}
+
+/** "Nom <a@b.c>" ou "a@b.c" → { name, email } */
+function parseAddress(value: string): { name?: string; email: string } {
+  const m = value.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  if (m) return { name: m[1].trim() || undefined, email: m[2].trim() };
+  return { email: value.trim() };
 }
 
 function escapeHtml(value: string): string {

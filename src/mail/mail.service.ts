@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { escapeHtml, renderEmail } from './mail-layout';
 
 /**
  * Envoi d'emails.
@@ -109,12 +110,19 @@ export class MailService {
       `Bonjour ${name},\n\n` +
       `Merci pour votre inscription. Cliquez sur le lien ci-dessous pour activer votre compte :\n${link}\n\n` +
       `Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.\n\nPatrimoine Immobilier`;
-    const html =
-      `<p>Bonjour ${escapeHtml(name)},</p>` +
-      `<p>Merci pour votre inscription. Cliquez sur le lien ci-dessous pour activer votre compte :</p>` +
-      `<p><a href="${escapeHtml(link)}">Activer mon compte</a></p>` +
-      `<p>Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.</p>` +
-      `<p>Patrimoine Immobilier</p>`;
+    const html = renderEmail(
+      {
+        preheader: 'Activez votre compte Patrimoine Immobilier en un clic.',
+        title: 'Bienvenue sur Patrimoine Immobilier',
+        paragraphs: [
+          `Bonjour ${escapeHtml(name)},`,
+          'Merci pour votre inscription. Pour finaliser la création de votre compte et commencer à publier ou rechercher des biens, il ne reste plus qu\'à confirmer votre adresse email.',
+        ],
+        button: { label: 'Activer mon compte', url: link },
+        notes: ["Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer cet email : aucun compte ne sera activé."],
+      },
+      this.frontendUrl,
+    );
     return this.send(to, subject, text, html);
   }
 }
@@ -124,13 +132,4 @@ function parseAddress(value: string): { name?: string; email: string } {
   const m = value.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
   if (m) return { name: m[1].trim() || undefined, email: m[2].trim() };
   return { email: value.trim() };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

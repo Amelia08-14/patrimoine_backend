@@ -4,7 +4,7 @@
  *
  * Pour chaque photo de plus de MIN_KB Ko : redimensionnement à 1920 px max, conversion
  * en WebP, mise à jour de l'URL en base, puis déplacement de l'original dans le dossier
- * de sauvegarde (rien n'est supprimé).
+ * de sauvegarde, avec une copie JSON des URL d'origine (rien n'est perdu).
  *
  * Usage (depuis le dossier du backend, avec le .env chargé) :
  *   node scripts/recompress-uploads.js                      # simulation : n'écrit rien
@@ -50,7 +50,13 @@ async function main() {
   let count = 0, before = 0, after = 0, skipped = 0, failed = 0;
   const done = new Map(); // un même fichier peut être référencé par plusieurs lignes
 
-  if (APPLY) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  if (APPLY) {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    // Copie des URL actuelles : de quoi tout remettre comme avant si besoin.
+    const dump = path.join(BACKUP_DIR, `table-image-${Date.now()}.json`);
+    fs.writeFileSync(dump, JSON.stringify(images, null, 1));
+    console.log(`URL d'origine sauvegardées dans ${dump}`);
+  }
 
   for (const img of images) {
     const rel = toRelative(img.url);

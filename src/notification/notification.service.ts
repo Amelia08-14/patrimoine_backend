@@ -13,7 +13,9 @@ export type NotificationType =
   // Recherches confiées validées par l'administration (08/11/2026)
   | 'RESEARCH_PENDING'
   | 'RESEARCH_VALIDATED'
-  | 'RESEARCH_REJECTED';
+  | 'RESEARCH_REJECTED'
+  // Compte validé par l'administration (16/12/2026)
+  | 'ACCOUNT_VALIDATED';
 
 @Injectable()
 export class NotificationService {

@@ -125,6 +125,51 @@ export class MailService {
     );
     return this.send(to, subject, text, html);
   }
+
+  /** Compte validé par l'administration : le client peut désormais publier. */
+  async sendAccountValidated(to: string, firstName: string | null | undefined, isPro: boolean): Promise<boolean> {
+    const name = firstName?.trim() || 'Cher client';
+    const link = `${this.frontendUrl}/deposit`;
+    const subject = 'Votre compte Patrimoine Immobilier est validé';
+    const text =
+      `Bonjour ${name},\n\n` +
+      `Bonne nouvelle : votre compte${isPro ? ' professionnel' : ''} vient d'être validé par notre équipe. ` +
+      `Vous pouvez dès maintenant déposer vos annonces :\n${link}\n\nPatrimoine Immobilier`;
+    const html = renderEmail(
+      {
+        preheader: 'Votre compte est validé : vous pouvez déposer vos annonces.',
+        title: 'Votre compte est validé',
+        paragraphs: [
+          `Bonjour ${escapeHtml(name)},`,
+          `Bonne nouvelle : votre compte${isPro ? ' professionnel' : ''} vient d'être validé par notre équipe. Vous pouvez dès maintenant déposer vos annonces et profiter de tous les services de Patrimoine Immobilier.`,
+        ],
+        button: { label: 'Déposer une annonce', url: link },
+      },
+      this.frontendUrl,
+    );
+    return this.send(to, subject, text, html);
+  }
+
+  /** Annonce validée ou refusée par l'administration. */
+  async sendAnnounceStatus(to: string, firstName: string | null | undefined, reference: string, validated: boolean, announceId: number): Promise<boolean> {
+    const name = firstName?.trim() || 'Cher client';
+    const link = validated ? `${this.frontendUrl}/announces/${announceId}` : `${this.frontendUrl}/profile/announces`;
+    const subject = validated ? `Votre annonce ${reference} est en ligne` : `Votre annonce ${reference} a été refusée`;
+    const body = validated
+      ? 'Votre annonce a été validée par notre équipe : elle est désormais visible par tous les visiteurs du site.'
+      : "Votre annonce n'a pas été validée par notre équipe. Vous pouvez la modifier depuis votre espace ou contacter le support pour en connaître la raison.";
+    const text = `Bonjour ${name},\n\n${body}\n${link}\n\nPatrimoine Immobilier`;
+    const html = renderEmail(
+      {
+        preheader: subject,
+        title: validated ? 'Votre annonce est en ligne' : 'Votre annonce a été refusée',
+        paragraphs: [`Bonjour ${escapeHtml(name)},`, `${escapeHtml(body)} (référence ${escapeHtml(reference)})`],
+        button: { label: validated ? "Voir l'annonce" : 'Mes annonces', url: link },
+      },
+      this.frontendUrl,
+    );
+    return this.send(to, subject, text, html);
+  }
 }
 
 /** "Nom <a@b.c>" ou "a@b.c" → { name, email } */

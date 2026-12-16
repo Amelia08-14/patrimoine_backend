@@ -7,6 +7,8 @@ import { extname } from 'path';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertAccountVerified } from '../users/account-verification';
+import { optimizeUploadedImages } from '../common/image-optimizer';
+import { getJwtSecret } from '../auth/jwt-secret';
 
 @Controller('announces')
 export class AnnounceController {
@@ -64,6 +66,7 @@ export class AnnounceController {
         callback(null, `${file.fieldname}-${uniqueSuffix}${extname(file.originalname)}`);
       },
     }),
+    limits: { fileSize: 60 * 1024 * 1024 }, // 60 Mo par fichier (vidéos comprises)
   }))
   async updateFull(
     @Req() req: any,
@@ -72,6 +75,8 @@ export class AnnounceController {
     @UploadedFiles() files: { images?: Array<Express.Multer.File>, videos?: Array<Express.Multer.File> },
   ) {
     await assertAccountVerified(this.prisma, req.user.userId);
+    // Photos redimensionnées (1920 px max) et converties en WebP avant enregistrement.
+    await optimizeUploadedImages(files?.images);
     const allFiles = [...(files?.images || []), ...(files?.videos || [])];
     return this.announceService.updateFull(req.user.userId, Number(id), dto, allFiles);
   }
@@ -114,7 +119,7 @@ export class AnnounceController {
     if (auth?.startsWith('Bearer ')) {
       try {
         const jwt = require('jsonwebtoken');
-        const payload = jwt.verify(auth.slice(7), 'SECRET_KEY_A_CHANGER_EN_PROD');
+        const payload = jwt.verify(auth.slice(7), getJwtSecret());
         reporterId = payload?.sub;
       } catch { /* signalement anonyme si le token est absent/invalide */ }
     }
@@ -135,6 +140,7 @@ export class AnnounceController {
         callback(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
       },
     }),
+    limits: { fileSize: 60 * 1024 * 1024 }, // 60 Mo par fichier (vidéos comprises)
   }))
   async create(@Body() createAnnounceDto: CreateAnnounceDto, @UploadedFiles() files: { images?: Array<Express.Multer.File>, videos?: Array<Express.Multer.File> }, @Req() req: any) {
     // Check if user is validated
@@ -145,7 +151,9 @@ export class AnnounceController {
     // but ideally the service should be updated to handle videos too.
     // Assuming service.create takes (userId, dto, files) where files is Array<Express.Multer.File>
     
-    const allFiles = [...(files.images || []), ...(files.videos || [])];
+    // Photos redimensionnées (1920 px max) et converties en WebP avant enregistrement.
+    await optimizeUploadedImages(files?.images);
+    const allFiles = [...(files?.images || []), ...(files?.videos || [])];
 
     return this.announceService.create(req.user.userId, createAnnounceDto, allFiles);
   }

@@ -5,12 +5,14 @@ import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { UserType, AccountStatus } from '@prisma/client';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
-    private jwtService: JwtService
+    private jwtService: JwtService,
+    private mailService: MailService,
   ) {}
 
   async register(createAuthDto: CreateAuthDto) {
@@ -75,23 +77,8 @@ export class AuthService {
       },
     });
 
-    // SIMULATION D'ENVOI D'EMAIL (Dans un vrai projet, utiliser Nodemailer)
-    console.log(`
-    ========================================================
-    📧 EMAIL SIMULÉ - ACTIVATION DE COMPTE
-    --------------------------------------------------------
-    À: ${user.email}
-    Sujet: Activation de votre compte Patrimoine Immobilier
-    
-    Bonjour ${user.firstName || 'Cher client'},
-    
-    Veuillez cliquer ci-dessous pour activer votre compte :
-    http://localhost:3001/auth/activate?key=${user.activationKey}
-    
-    Cordialement,
-    Patrimoine Immobilier
-    ========================================================
-    `);
+    // Email d'activation (SMTP si configuré, sinon simple log)
+    await this.mailService.sendActivation(user.email, user.firstName, user.activationKey!);
 
     return {
       message: 'Inscription réussie. Veuillez vérifier votre email pour activer votre compte.',

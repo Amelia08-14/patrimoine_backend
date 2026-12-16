@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnnounceStatus, UserType, AccountStatus, CompanyActivity, TransactionType } from '@prisma/client';
 import { NotificationService } from '../notification/notification.service';
+import { MailService } from '../mail/mail.service';
 
 const USER_LIST_SELECT = {
   id: true,
@@ -82,6 +83,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
+    private readonly mailService: MailService,
   ) {}
 
   async checkAdmin(userId: number) {
@@ -325,10 +327,32 @@ export class AdminService {
   }
 
   async validateUser(userId: number) {
-    return this.prisma.user.update({
+    const before = await this.prisma.user.findUnique({ where: { id: userId }, select: { adminVerified: true } });
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: { adminVerified: true },
     });
+    // Prévenir le client (cloche du site + email), seulement au passage « en attente » → « validé ».
+    if (before && !before.adminVerified) {
+      const isPro = user.userType === UserType.SOCIETE;
+      try {
+        await this.notificationService.create(
+          user.id,
+          'ACCOUNT_VALIDATED',
+          'Votre compte a été validé',
+          isPro
+            ? 'Votre compte professionnel est validé : vous pouvez maintenant déposer vos annonces.'
+            : 'Votre compte est validé : vous pouvez maintenant déposer vos annonces.',
+          '/deposit',
+        );
+      } catch (e) {
+        this.logger.warn(`Notification de validation non créée pour l'utilisateur ${user.id}`);
+      }
+      if (user.email) {
+        this.mailService.sendAccountValidated(user.email, user.firstName, isPro).catch(() => undefined);
+      }
+    }
+    return user;
   }
 
   async rejectUser(userId: number) {
@@ -533,6 +557,17 @@ export class AdminService {
         );
       } catch (e) {
         // Silencieux — ne bloque jamais la mise à jour du statut.
+      }
+      // Email en plus de la cloche du site (le client n'est pas forcément connecté).
+      try {
+        const owner = await this.prisma.user.findUnique({ where: { id: announce.userId }, select: { email: true, firstName: true } });
+        if (owner?.email) {
+          this.mailService
+            .sendAnnounceStatus(owner.email, owner.firstName, announce.reference, status === AnnounceStatus.VALIDATED, announce.id)
+            .catch(() => undefined);
+        }
+      } catch (e) {
+        // Silencieux
       }
     }
 

@@ -66,7 +66,7 @@ export class AnnounceController {
         callback(null, `${file.fieldname}-${uniqueSuffix}${extname(file.originalname)}`);
       },
     }),
-    limits: { fileSize: 60 * 1024 * 1024 }, // 60 Mo par fichier (vidéos comprises)
+    limits: { fileSize: 110 * 1024 * 1024 }, // 110 Mo par fichier (vidéos jusqu'à 100 Mo côté site)
   }))
   async updateFull(
     @Req() req: any,
@@ -140,7 +140,7 @@ export class AnnounceController {
         callback(null, `${file.fieldname}-${uniqueSuffix}${ext}`);
       },
     }),
-    limits: { fileSize: 60 * 1024 * 1024 }, // 60 Mo par fichier (vidéos comprises)
+    limits: { fileSize: 110 * 1024 * 1024 }, // 110 Mo par fichier (vidéos jusqu'à 100 Mo côté site)
   }))
   async create(@Body() createAnnounceDto: CreateAnnounceDto, @UploadedFiles() files: { images?: Array<Express.Multer.File>, videos?: Array<Express.Multer.File> }, @Req() req: any) {
     // Check if user is validated

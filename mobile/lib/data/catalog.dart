@@ -99,15 +99,6 @@ PropertyType? propertyTypeById(String? id) {
   return null;
 }
 
-/// Types proposés dans le formulaire de dépôt simplifié de l'application (les fiches très
-/// spécifiques — hôtel, chambre froide, usine… — restent à déposer depuis le site, qui a les
-/// formulaires détaillés).
-const mobileDepositTypes = <String>[
-  'APPARTEMENT', 'VILLA', 'NIVEAU_VILLA', 'DUPLEX', 'TRIPLEX', 'STUDIO',
-  'TERRAIN_RESIDENTIEL', 'TERRAIN_AGRICOLE', 'TERRAIN_INDUSTRIEL', 'TERRAIN_TOURISTIQUE',
-  'LOCAL_COMMERCIAL', 'APPARTEMENT_COMMERCIAL', 'VILLA_COMMERCIALE', 'SHOWROOM', 'BUREAU_FLEXIBLE',
-  'HANGAR', 'DEPOT',
-];
 
 const transactionLabels = {
   'SALE': 'Vente',
@@ -227,36 +218,3 @@ String prettyValue(Object? raw) {
   return lower.isEmpty ? lower : lower[0].toUpperCase() + lower.substring(1);
 }
 
-/// Équipements proposés au dépôt — mêmes identifiants que le formulaire du site
-/// (VILLA_EQUIPMENTS dans deposit/page.tsx), regroupés par champ envoyé au backend.
-const depositEquipments = <String, List<(String, String, IconData)>>{
-  'exteriorFeatures': [
-    ('garden', 'Jardin', Icons.park_outlined),
-    ('terrace', 'Terrasse', Icons.wb_sunny_outlined),
-    ('balcony', 'Balcon', Icons.balcony_outlined),
-    ('pool', 'Piscine', Icons.pool_outlined),
-    ('elevator', 'Ascenseur', Icons.elevator_outlined),
-    ('barbecue', 'Barbecue', Icons.outdoor_grill_outlined),
-  ],
-  'kitchenEquipment': [
-    ('plates', 'Plaques', Icons.grid_view_outlined),
-    ('oven', 'Four', Icons.microwave_outlined),
-    ('fridge', 'Frigo', Icons.kitchen_outlined),
-    ('washing_machine', 'Machine à laver', Icons.local_laundry_service_outlined),
-  ],
-  'utilities': [
-    ('water_tank', 'Bâche à eau', Icons.water_drop_outlined),
-    ('generator', 'Groupe électrogène', Icons.bolt_outlined),
-    ('central_heating', 'Chauffage central', Icons.local_fire_department_outlined),
-  ],
-  'securityFeatures': [
-    ('cameras', 'Caméras', Icons.videocam_outlined),
-    ('alarm', 'Alarme', Icons.notifications_active_outlined),
-    ('guardian', 'Gardiennage 24/7', Icons.shield_outlined),
-  ],
-  'connectivity': [
-    ('fiber', 'Fibre', Icons.wifi_rounded),
-    ('adsl', 'ADSL', Icons.router_outlined),
-    ('phone_line', 'Ligne fixe', Icons.phone_outlined),
-  ],
-};

@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
-import '../core/config.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'info_screens.dart';
 import 'register_screen.dart';
 
 /// Connexion avec le même compte que sur le site. Renvoie `true` si la connexion a réussi.
@@ -58,15 +57,15 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Image.asset('assets/images/logo.png', height: 96))
+            Center(child: Image.asset(AppColors.isDark ? 'assets/images/logo_light.png' : 'assets/images/logo.png', height: 96))
                 .animate()
                 .fadeIn(duration: 500.ms)
                 .scale(begin: const Offset(0.85, 0.85), curve: Curves.easeOutBack),
             const SizedBox(height: 28),
-            const Text('Connexion',
+            Text('Connexion',
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: AppColors.secondary)),
             const SizedBox(height: 6),
-            const Text('Utilisez le même compte que sur le site patrimoine-immobilier.dz',
+            Text('Utilisez le même compte que sur le site patrimoine-immobilier.dz',
                 style: TextStyle(color: AppColors.textMuted, height: 1.4)),
             const SizedBox(height: 24),
             TextFormField(
@@ -95,7 +94,8 @@ class _LoginScreenState extends State<LoginScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => launchUrl(Uri.parse('${AppConfig.siteUrl}/auth/login'), mode: LaunchMode.externalApplication),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const ContactScreen(subject: 'Mot de passe oublié', motif: 'TECHNIQUE'))),
                 child: const Text('Mot de passe oublié ?'),
               ),
             ),
@@ -123,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Center(
               child: TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                child: const Text.rich(TextSpan(children: [
+                child: Text.rich(TextSpan(children: [
                   TextSpan(text: 'Pas encore de compte ? ', style: TextStyle(color: AppColors.textMuted)),
                   TextSpan(text: 'Créer un compte', style: TextStyle(fontWeight: FontWeight.w700)),
                 ])),

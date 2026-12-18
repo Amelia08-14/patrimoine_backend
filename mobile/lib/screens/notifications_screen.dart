@@ -139,12 +139,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                         fontWeight: unread ? FontWeight.w700 : FontWeight.w600, color: AppColors.secondary)),
                                 if ((n['body'] ?? '').toString().isNotEmpty) ...[
                                   const SizedBox(height: 4),
-                                  Text(n['body'].toString(), style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.35)),
+                                  Text(n['body'].toString(), style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.35)),
                                 ],
                                 if (date != null) ...[
                                   const SizedBox(height: 6),
                                   Text(DateFormat('d MMM y, HH:mm', 'fr').format(date.toLocal()),
-                                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                      style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                                 ],
                               ]),
                             ),

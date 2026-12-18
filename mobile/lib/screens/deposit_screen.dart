@@ -2,25 +2,26 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
-import '../core/config.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../data/catalog.dart';
+import '../data/deposit_schema.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
+import '../widgets/form_kit.dart';
 import 'login_screen.dart';
 import 'shell.dart';
 
-/// Dépôt d'annonce simplifié en 5 étapes. L'annonce est envoyée au même backend que le site
-/// (POST /announces) et passe en « attente de validation » comme depuis le site.
+/// Dépôt d'annonce en 5 étapes, avec la fiche détaillée de chaque type de bien (mêmes champs que
+/// le formulaire du site). L'annonce est envoyée au même backend (POST /announces) et passe en
+/// « attente de validation » comme depuis le site.
 class DepositScreen extends StatefulWidget {
   const DepositScreen({super.key});
   @override
@@ -38,24 +39,14 @@ class _DepositScreenState extends State<DepositScreen> {
   int step = 0;
   static const steps = ['Le bien', 'Adresse', 'Détails', 'Prix', 'Photos'];
 
-  // Étape 1
-  String transaction = 'SALE';
+  final v = DepositValues();
   String? category;
-  String? type;
+  final Map<String, TextEditingController> _ctrl = {};
   // Étape 2
   Wilaya? wilaya;
   String? commune;
   final address = TextEditingController();
   final maps = TextEditingController();
-  // Étape 3
-  final area = TextEditingController();
-  final land = TextEditingController();
-  String? typology;
-  int rooms = 0;
-  int baths = 0;
-  int floors = 0;
-  String? state;
-  final Map<String, Set<String>> equipments = {};
   // Étape 4
   final price = TextEditingController();
   String priceUnit = 'DA';
@@ -71,8 +62,7 @@ class _DepositScreenState extends State<DepositScreen> {
   double progress = 0;
   bool done = false;
 
-  bool get isLand => category == 'TERRAIN_FONCIER';
-  bool get isResidential => category == 'RESIDENTIEL';
+  static const minPhotos = 3;
 
   @override
   void initState() {
@@ -81,10 +71,16 @@ class _DepositScreenState extends State<DepositScreen> {
     if (phone != null) contacts.first.phone.text = phone;
   }
 
+  TextEditingController _c(String key) => _ctrl.putIfAbsent(key, () {
+        final c = TextEditingController(text: v[key]?.toString() ?? '');
+        c.addListener(() => v.m[key] = c.text);
+        return c;
+      });
+
   String? _validate(int s) {
     switch (s) {
       case 0:
-        if (type == null) return 'Choisissez le type de bien.';
+        if (v.type == null) return 'Choisissez le type de bien.';
         break;
       case 1:
         if (wilaya == null) return 'Choisissez la wilaya.';
@@ -92,16 +88,15 @@ class _DepositScreenState extends State<DepositScreen> {
         if (address.text.trim().length < 5) return 'Indiquez le quartier ou l\'adresse (5 caractères min.).';
         break;
       case 2:
-        final a = double.tryParse((isLand ? land.text : area.text).replaceAll(',', '.'));
-        if (a == null || a <= 0) return 'Indiquez la surface.';
-        break;
+        return missingRequired(v, conditions: false);
       case 3:
         final p = double.tryParse(price.text.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.'));
         if (p == null || p <= 0) return 'Indiquez le prix.';
-        if (title.text.trim().length < 5) return 'Donnez un titre à votre annonce.';
-        break;
+        if (title.text.trim().length < 5) return 'Donnez un titre à votre annonce (5 caractères min.).';
+        if (description.text.trim().length < 20) return 'Ajoutez une description (20 caractères min.).';
+        return missingRequired(v, conditions: true);
       case 4:
-        if (photos.isEmpty) return 'Ajoutez au moins une photo.';
+        if (photos.length < minPhotos) return 'Ajoutez au moins $minPhotos photos.';
         if (contacts.any((c) => c.phone.text.replaceAll(RegExp(r'\D'), '').length < 9)) {
           return 'Indiquez un numéro de téléphone valide.';
         }
@@ -127,6 +122,7 @@ class _DepositScreenState extends State<DepositScreen> {
 
   void _back() {
     if (step == 0) return;
+    FocusScope.of(context).unfocus();
     setState(() => step--);
     _pages.animateToPage(step, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
   }
@@ -155,27 +151,19 @@ class _DepositScreenState extends State<DepositScreen> {
             : await MultipartFile.fromFile(x.path, filename: name));
         meta.add({'filename': name, 'category': 'general', 'isMain': i == mainPhoto});
       }
-      final surface = (isLand ? land.text : area.text).replaceAll(',', '.');
       final form = FormData.fromMap({
-        'transactionType': transaction,
-        'propertyType': type,
+        'transactionType': v.transaction,
+        'propertyType': v.type,
         'city': wilaya!.name,
         'commune': commune,
         'address': address.text.trim(),
         if (maps.text.trim().isNotEmpty) 'mapsLink': maps.text.trim(),
         'title': title.text.trim(),
         'shortDescription': description.text.trim(),
-        'area': surface,
-        if (isLand) 'landArea': surface,
-        if (!isLand && land.text.trim().isNotEmpty) 'landArea': land.text.replaceAll(',', '.'),
-        'rooms': '$rooms',
-        if (rooms > 0) 'bedrooms': '$rooms',
-        if (baths > 0) 'nbBathrooms': '$baths',
-        if (floors > 0) 'floorCount': '$floors',
-        if (typology != null) 'typology': typology,
-        if (state != null) 'state': state,
-        for (final e in equipments.entries)
-          if (e.value.isNotEmpty) e.key: jsonEncode(e.value.toList()),
+        ...buildPayload(v),
+        if (v.rental) 'rentalUsage': jsonEncode(v.isOn('acceptsCrossUsage')
+            ? ['HABITATION', 'COMMERCIAL']
+            : [category == 'BUREAUX_COMMERCES' ? 'COMMERCIAL' : 'HABITATION']),
         'price': _finalPrice().toStringAsFixed(0),
         'priceUnit': priceUnit,
         'priceType': negotiable ? 'NEGOTIABLE' : 'FIXED',
@@ -213,21 +201,26 @@ class _DepositScreenState extends State<DepositScreen> {
     return i >= 0 ? name.substring(i).toLowerCase() : '.jpg';
   }
 
+  void _clearDetails() {
+    v.m.clear();
+    for (final c in _ctrl.values) {
+      c.dispose();
+    }
+    _ctrl.clear();
+  }
+
   void _reset() {
     setState(() {
       step = 0;
       done = false;
-      type = null;
+      v.type = null;
       category = null;
+      _clearDetails();
       wilaya = null;
       commune = null;
-      for (final c in [address, maps, area, land, price, title, description]) {
+      for (final c in [address, maps, price, title, description]) {
         c.clear();
       }
-      typology = null;
-      rooms = baths = floors = 0;
-      state = null;
-      equipments.clear();
       photos.clear();
       mainPhoto = 0;
     });
@@ -266,32 +259,94 @@ class _DepositScreenState extends State<DepositScreen> {
       ).animate().fadeIn().scale(begin: const Offset(0.85, 0.85), curve: Curves.easeOutBack);
     }
 
-    return Column(
+    final bottomBar = navBarSpace(context) - 60; // la barre d'actions se pose juste au-dessus de la barre de navigation
+    return Stack(
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, top + 12, 20, 6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: step > 0
-                    ? IconButton(
-                        key: const ValueKey('back'),
-                        onPressed: _back,
-                        icon: const Icon(Icons.arrow_back_rounded, color: AppColors.secondary),
-                      )
-                    : const SizedBox(key: ValueKey('nb'), width: 0),
+        Column(
+          children: [
+            _header(top),
+            Expanded(
+              child: PageView(
+                controller: _pages,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [_stepType(), _stepAddress(), _stepDetails(), _stepPrice(), _stepPhotos()]
+                    .map((w) => ListView(
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: EdgeInsets.fromLTRB(16, 6, 16, bottomBar + 96),
+                          children: [w],
+                        ))
+                    .toList(),
               ),
-              const Expanded(
-                child: Text('Déposer une annonce',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+            ),
+          ],
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            ignoring: false,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, 26, 20, bottomBar),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.background.withValues(alpha: 0), AppColors.background, AppColors.background],
+                  stops: const [0, 0.35, 1],
+                ),
               ),
-              Text('${step + 1}/${steps.length}',
-                  style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 12),
-            // Stepper animé
-            Row(
+              child: sending
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 10,
+                          backgroundColor: AppColors.border,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Envoi en cours… ${(progress * 100).round()} %',
+                          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
+                    ])
+                  : GradientButton(
+                      label: step == steps.length - 1 ? 'Publier l\'annonce' : 'Continuer',
+                      icon: step == steps.length - 1 ? Icons.check_rounded : Icons.arrow_forward_rounded,
+                      onPressed: _next,
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _header(double top) => Padding(
+        padding: EdgeInsets.fromLTRB(16, top + 10, 20, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: step > 0
+                  ? IconButton(
+                      key: const ValueKey('back'),
+                      onPressed: _back,
+                      icon: Icon(Icons.arrow_back_rounded, color: AppColors.secondary),
+                    )
+                  : const SizedBox(key: ValueKey('nb'), width: 4, height: 48),
+            ),
+            Expanded(
+              child: Text('Déposer une annonce',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+            ),
+            Text('${step + 1}/${steps.length}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Row(
               children: List.generate(steps.length, (i) {
                 final active = i <= step;
                 return Expanded(
@@ -318,316 +373,323 @@ class _DepositScreenState extends State<DepositScreen> {
                 );
               }),
             ),
-          ]),
-        ),
-        Expanded(
-          child: PageView(
-            controller: _pages,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [_stepType(), _stepAddress(), _stepDetails(), _stepPrice(), _stepPhotos()]
-                .map((w) => ListView(
-                      padding: EdgeInsets.fromLTRB(20, 10, 20, navBarSpace(context) + 70),
-                      children: [w],
-                    ))
-                .toList(),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, navBarSpace(context) - 20),
-          child: sending
-              ? Column(children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 10,
-                      backgroundColor: AppColors.border,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Envoi en cours… ${(progress * 100).round()} %',
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
-                ])
-              : GradientButton(
-                  label: step == steps.length - 1 ? 'Publier l\'annonce' : 'Continuer',
-                  icon: step == steps.length - 1 ? Icons.check_rounded : Icons.arrow_forward_rounded,
-                  onPressed: _next,
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _h(String s, {String? hint}) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary, fontSize: 15)),
-          if (hint != null) Text(hint, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
         ]),
       );
 
+  // ---------- Étape 1 : le bien ----------
+
   Widget _stepType() {
-    final types = mobileDepositTypes.map(propertyTypeById).whereType<PropertyType>().where((t) => t.categoryId == category).toList();
+    final cat = categoryById(category);
+    final types = depositTypesByCategory[category] ?? const [];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _h('Vous souhaitez'),
-      Row(children: [
-        for (final t in const [('SALE', 'Vendre', Icons.sell_rounded), ('RENTAL', 'Louer', Icons.key_rounded)])
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => transaction = t.$1),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: EdgeInsets.only(right: t.$1 == 'SALE' ? 10 : 0),
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                decoration: BoxDecoration(
-                  gradient: transaction == t.$1 ? AppColors.primaryGradient : null,
-                  color: transaction == t.$1 ? null : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: transaction == t.$1 ? Colors.transparent : AppColors.border),
-                ),
-                child: Column(children: [
-                  Icon(t.$3, color: transaction == t.$1 ? Colors.white : AppColors.primary, size: 28),
-                  const SizedBox(height: 6),
-                  Text(t.$2,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: transaction == t.$1 ? Colors.white : AppColors.secondary)),
-                ]),
-              ),
-            ),
-          ),
-      ]),
-      _h('Catégorie'),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 2.4,
-        children: [
-          for (final c in categories.where((c) => c.id != 'HOTELIER'))
-            GestureDetector(
-              onTap: () => setState(() {
-                category = c.id;
-                type = null;
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: category == c.id ? c.color.withValues(alpha: 0.12) : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: category == c.id ? c.color : AppColors.border, width: category == c.id ? 2 : 1),
-                ),
-                child: Row(children: [
-                  Icon(c.icon, color: c.color),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(c.label,
-                        maxLines: 2,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: AppColors.secondary)),
+      FormSection(title: 'Vous souhaitez', icon: Icons.swap_horiz_rounded, children: [
+        Row(children: [
+          for (final t in const [('SALE', 'Vendre', Icons.sell_rounded), ('RENTAL', 'Louer', Icons.key_rounded)])
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => v.transaction = t.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: EdgeInsets.only(right: t.$1 == 'SALE' ? 10 : 0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    gradient: v.transaction == t.$1 ? AppColors.primaryGradient : null,
+                    color: v.transaction == t.$1 ? null : AppColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ]),
+                  child: Column(children: [
+                    Icon(t.$3, color: v.transaction == t.$1 ? Colors.white : AppColors.primary, size: 26),
+                    const SizedBox(height: 6),
+                    Text(t.$2,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: v.transaction == t.$1 ? Colors.white : AppColors.secondary)),
+                  ]),
+                ),
               ),
             ),
-        ],
-      ),
+        ]),
+      ]),
+      FormSection(title: 'Catégorie', icon: Icons.category_outlined, children: [
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.5,
+          children: [
+            for (final c in categories)
+              _CategoryTile(
+                category: c,
+                selected: category == c.id,
+                locked: lockedCategories.contains(c.id),
+                onTap: () {
+                  if (lockedCategories.contains(c.id)) {
+                    showToast(context, '${c.label} : bientôt disponible, comme sur le site.');
+                    return;
+                  }
+                  setState(() {
+                    category = c.id;
+                    v.type = null;
+                    _clearDetails();
+                  });
+                },
+              ),
+          ],
+        ),
+      ]),
       AnimatedSize(
         duration: const Duration(milliseconds: 300),
+        alignment: Alignment.topCenter,
         child: category == null
             ? const SizedBox(width: double.infinity)
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _h('Type de bien'),
+            : FormSection(title: 'Type de bien', icon: Icons.home_work_outlined, children: [
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final t in types)
-                    ChoicePill(
-                      label: t.label,
-                      icon: iconForType(t.id),
-                      color: categoryById(category)?.color ?? AppColors.primary,
-                      selected: type == t.id,
-                      onTap: () => setState(() => type = t.id),
+                  for (final id in types)
+                    Opacity(
+                      opacity: lockedTypes.contains(id) ? 0.45 : 1,
+                      child: ChoicePill(
+                        label: lockedTypes.contains(id)
+                            ? '${propertyTypeById(id)?.label ?? id} · bientôt'
+                            : propertyTypeById(id)?.label ?? id,
+                        icon: lockedTypes.contains(id) ? Icons.lock_outline_rounded : iconForType(id),
+                        color: cat?.color ?? AppColors.primary,
+                        selected: v.type == id,
+                        onTap: () {
+                          if (lockedTypes.contains(id)) {
+                            showToast(context, 'Ce type de bien sera bientôt disponible, comme sur le site.');
+                            return;
+                          }
+                          setState(() {
+                            if (v.type != id) _clearDetails();
+                            v.type = id;
+                          });
+                        },
+                      ),
                     ),
                 ]),
               ]),
       ),
-      const SizedBox(height: 16),
-      _SiteHint(),
     ]);
   }
+
+  // ---------- Étape 2 : adresse ----------
 
   Widget _stepAddress() {
     final communes = wilaya == null ? <String>[] : (Geo.communes[wilaya!.code] ?? []);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _h('Wilaya'),
-      DropdownButtonFormField<Wilaya>(
-        initialValue: wilaya,
-        isExpanded: true,
-        menuMaxHeight: 420,
-        borderRadius: BorderRadius.circular(16),
-        decoration: const InputDecoration(hintText: 'Choisir', prefixIcon: Icon(Icons.map_outlined)),
-        items: [for (final w in Geo.wilayas) DropdownMenuItem(value: w, child: Text('${w.code} - ${w.name}'))],
-        onChanged: (v) => setState(() {
-          wilaya = v;
-          commune = null;
-        }),
+    return FormSection(title: 'Où se trouve le bien ?', icon: Icons.place_outlined, children: [
+      LabeledField(
+        label: 'Wilaya',
+        required: true,
+        child: DropdownButtonFormField<Wilaya>(
+          initialValue: wilaya,
+          isExpanded: true,
+          menuMaxHeight: 420,
+          borderRadius: BorderRadius.circular(16),
+          decoration: const InputDecoration(hintText: 'Choisir', prefixIcon: Icon(Icons.map_outlined)),
+          items: [for (final w in Geo.wilayas) DropdownMenuItem(value: w, child: Text('${w.code} - ${w.name}'))],
+          onChanged: (x) => setState(() {
+            wilaya = x;
+            commune = null;
+          }),
+        ),
       ),
-      _h('Commune'),
-      DropdownButtonFormField<String>(
-        key: ValueKey(wilaya?.code),
-        initialValue: commune,
-        isExpanded: true,
-        menuMaxHeight: 420,
-        borderRadius: BorderRadius.circular(16),
-        decoration: const InputDecoration(hintText: 'Choisir', prefixIcon: Icon(Icons.location_city_outlined)),
-        items: [for (final c in communes) DropdownMenuItem(value: c, child: Text(c))],
-        onChanged: wilaya == null ? null : (v) => setState(() => commune = v),
+      LabeledField(
+        label: 'Commune',
+        required: true,
+        child: DropdownButtonFormField<String>(
+          key: ValueKey(wilaya?.code),
+          initialValue: commune,
+          isExpanded: true,
+          menuMaxHeight: 420,
+          borderRadius: BorderRadius.circular(16),
+          decoration: const InputDecoration(hintText: 'Choisir', prefixIcon: Icon(Icons.location_city_outlined)),
+          items: [for (final c in communes) DropdownMenuItem(value: c, child: Text(c))],
+          onChanged: wilaya == null ? null : (x) => setState(() => commune = x),
+        ),
       ),
-      _h('Quartier / adresse'),
-      TextField(
-        controller: address,
-        decoration: const InputDecoration(hintText: 'Ex : Cité des Annassers, rue…', prefixIcon: Icon(Icons.signpost_outlined)),
+      LabeledField(
+        label: 'Quartier / adresse',
+        required: true,
+        child: TextField(
+          controller: address,
+          decoration: const InputDecoration(hintText: 'Ex : Cité des Annassers, rue…', prefixIcon: Icon(Icons.signpost_outlined)),
+        ),
       ),
-      _h('Lien Google Maps', hint: 'Facultatif'),
-      TextField(
-        controller: maps,
-        keyboardType: TextInputType.url,
-        decoration: const InputDecoration(hintText: 'https://maps.google.com/…', prefixIcon: Icon(Icons.link_rounded)),
+      LabeledField(
+        label: 'Lien Google Maps',
+        hint: 'Facultatif',
+        last: true,
+        child: TextField(
+          controller: maps,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: 'https://maps.google.com/…', prefixIcon: Icon(Icons.link_rounded)),
+        ),
       ),
     ]);
   }
 
-  Widget _counter(String label, int value, ValueChanged<int> onChanged) => Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
-        child: Row(children: [
-          Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary))),
-          IconButton(
-            onPressed: value > 0 ? () => onChanged(value - 1) : null,
-            icon: const Icon(Icons.remove_circle_outline_rounded),
-            color: AppColors.primary,
+  // ---------- Étape 3 : fiche détaillée du type ----------
+
+  Widget _field(FieldDef f, {bool last = false}) {
+    final color = categoryById(category)?.color ?? AppColors.primary;
+    switch (f.kind) {
+      case FK.counter:
+        return CounterField(
+          label: f.label,
+          required: f.required,
+          value: (v[f.key] as int?) ?? 0,
+          onChanged: (x) => setState(() => v.m[f.key] = x),
+        );
+      case FK.toggle:
+        return ToggleField(
+          label: f.label,
+          hint: f.hint,
+          value: v.isOn(f.key),
+          onChanged: (x) => setState(() => v.m[f.key] = x),
+        );
+      case FK.number:
+      case FK.text:
+        return LabeledField(
+          label: f.label,
+          required: f.required,
+          last: last,
+          child: TextField(
+            controller: _c(f.key),
+            keyboardType: f.kind == FK.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: f.hint ?? (f.kind == FK.number ? '0' : ''), suffixText: f.unit),
           ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-            child: SizedBox(
-              key: ValueKey(value),
-              width: 28,
-              child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        );
+      case FK.single:
+        return LabeledField(
+          label: f.label,
+          required: f.required,
+          last: last,
+          child: PillChoices(
+            color: color,
+            options: optionsFor(f, v),
+            isSelected: (id) => v[f.key] == id,
+            onTap: (id) => setState(() => v.m[f.key] = v[f.key] == id ? null : id),
+          ),
+        );
+      case FK.multi:
+        final set = (v[f.key] as Set<String>?) ?? <String>{};
+        return LabeledField(
+          label: f.label,
+          required: f.required,
+          hint: 'Plusieurs choix possibles',
+          last: last,
+          child: PillChoices(
+            color: color,
+            options: f.options,
+            isSelected: set.contains,
+            onTap: (id) => setState(() {
+              final s = v.m.putIfAbsent(f.key, () => <String>{}) as Set<String>;
+              s.contains(id) ? s.remove(id) : s.add(id);
+            }),
+          ),
+        );
+      case FK.date:
+        return LabeledField(
+          label: f.label,
+          required: f.required,
+          last: last,
+          child: DateField(value: v[f.key] as DateTime?, onChanged: (d) => setState(() => v.m[f.key] = d)),
+        );
+    }
+  }
+
+  List<Widget> _sections({required bool conditions}) => [
+        for (final s in sectionsFor(v.type))
+          if (s.conditions == conditions && s.visible(v))
+            FormSection(
+              key: ValueKey('${v.type}-${s.title}'),
+              title: s.title,
+              icon: s.icon,
+              children: () {
+                final fields = s.fields.where((f) => f.visible(v)).toList();
+                return [for (var i = 0; i < fields.length; i++) _field(fields[i], last: i == fields.length - 1)];
+              }(),
             ),
-          ),
-          IconButton(
-            onPressed: () => onChanged(value + 1),
-            icon: const Icon(Icons.add_circle_outline_rounded),
-            color: AppColors.primary,
-          ),
-        ]),
-      );
+      ];
 
   Widget _stepDetails() {
+    final t = propertyTypeById(v.type);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _h(isLand ? 'Surface du terrain (m²)' : 'Surface (m²)'),
-      TextField(
-        controller: isLand ? land : area,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(hintText: 'Ex : 120', prefixIcon: Icon(Icons.square_foot_rounded)),
-      ),
-      if (!isLand) ...[
-        if (type == 'VILLA' || type == 'VILLA_COMMERCIALE') ...[
-          _h('Surface du terrain (m²)', hint: 'Facultatif'),
-          TextField(
-            controller: land,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(hintText: 'Ex : 400', prefixIcon: Icon(Icons.landscape_outlined)),
-          ),
-        ],
-        if (isResidential) ...[
-          _h('Typologie'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final t in ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7+'])
-              ChoicePill(label: t, selected: typology == t, onTap: () => setState(() => typology = typology == t ? null : t)),
-          ]),
-        ],
-        _h('Composition'),
-        if (isResidential) _counter('Chambres', rooms, (v) => setState(() => rooms = v)),
-        if (isResidential) _counter('Salles de bain', baths, (v) => setState(() => baths = v)),
-        _counter(type == 'VILLA' || type == 'DUPLEX' || type == 'TRIPLEX' ? 'Nombre d\'étages' : 'Étage', floors,
-            (v) => setState(() => floors = v)),
-        _h('État du bien'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final s in const [('NEUF', 'Neuf'), ('RENOVE', 'Rénové'), ('BON_ETAT', 'Bon état')])
-            ChoicePill(label: s.$2, selected: state == s.$1, onTap: () => setState(() => state = state == s.$1 ? null : s.$1)),
-        ]),
-        _h('Équipements', hint: 'Touchez pour sélectionner'),
-        for (final group in depositEquipments.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final e in group.value)
-                ChoicePill(
-                  label: e.$2,
-                  icon: e.$3,
-                  selected: equipments[group.key]?.contains(e.$1) ?? false,
-                  onTap: () => setState(() {
-                    final set = equipments.putIfAbsent(group.key, () => {});
-                    set.contains(e.$1) ? set.remove(e.$1) : set.add(e.$1);
-                  }),
-                ),
-            ]),
-          ),
-      ],
+      if (t != null)
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text('${t.label} · ${v.sale ? 'Vente' : 'Location'}',
+              style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+        ),
+      ..._sections(conditions: false),
     ]);
   }
+
+  // ---------- Étape 4 : prix, conditions et texte ----------
 
   Widget _stepPrice() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _h(transaction == 'RENTAL' ? 'Loyer mensuel' : 'Prix de vente'),
-      TextField(
-        controller: price,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(hintText: 'Montant', prefixIcon: Icon(Icons.payments_outlined)),
-      ),
-      const SizedBox(height: 10),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final u in const [('DA', 'DA'), ('MILLION', 'Millions (centimes)'), ('MILLIARD', 'Milliards (centimes)')])
-          ChoicePill(label: u.$2, selected: priceUnit == u.$1, onTap: () => setState(() => priceUnit = u.$1)),
+      FormSection(title: v.rental ? 'Loyer' : 'Prix', icon: Icons.payments_outlined, children: [
+        LabeledField(
+          label: v.rental ? 'Loyer mensuel' : 'Prix de vente',
+          required: true,
+          child: TextField(
+            controller: price,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(hintText: 'Montant', prefixIcon: Icon(Icons.payments_outlined)),
+          ),
+        ),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final u in const [('DA', 'DA'), ('MILLION', 'Millions (centimes)'), ('MILLIARD', 'Milliards (centimes)')])
+            ChoicePill(label: u.$2, selected: priceUnit == u.$1, onTap: () => setState(() => priceUnit = u.$1)),
+        ]),
+        Builder(builder: (_) {
+          final p = double.tryParse(price.text.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.'));
+          if (p == null || p <= 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Soit ${formatNumber(_finalPrice())} DA',
+                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+          );
+        }),
+        const SizedBox(height: 14),
+        ToggleField(label: 'Prix négociable', value: negotiable, onChanged: (x) => setState(() => negotiable = x)),
       ]),
-      Builder(builder: (_) {
-        final p = double.tryParse(price.text.replaceAll(RegExp(r'\s'), '').replaceAll(',', '.'));
-        if (p == null || p <= 0) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Text('Soit ${formatNumber(_finalPrice())} DA',
-              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
-        );
-      }),
-      const SizedBox(height: 8),
-      SwitchListTile(
-        value: negotiable,
-        onChanged: (v) => setState(() => negotiable = v),
-        contentPadding: EdgeInsets.zero,
-        activeThumbColor: AppColors.primary,
-        title: const Text('Prix négociable', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary)),
-      ),
-      _h('Titre de l\'annonce'),
-      TextField(
-        controller: title,
-        maxLength: 80,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(hintText: 'Ex : ${propertyTypeById(type)?.label ?? 'Appartement'} lumineux avec vue'),
-      ),
-      _h('Description'),
-      TextField(
-        controller: description,
-        maxLines: 6,
-        maxLength: 2000,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Décrivez votre bien : atouts, environnement, accès…'),
-      ),
+      ..._sections(conditions: true),
+      FormSection(title: 'Votre annonce', icon: Icons.edit_note_rounded, children: [
+        LabeledField(
+          label: 'Titre',
+          required: true,
+          child: TextField(
+            controller: title,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: 'Ex : ${propertyTypeById(v.type)?.label ?? 'Appartement'} lumineux avec vue'),
+          ),
+        ),
+        LabeledField(
+          label: 'Description',
+          required: true,
+          last: true,
+          child: TextField(
+            controller: description,
+            maxLines: 6,
+            maxLength: 2000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(hintText: 'Décrivez votre bien : atouts, environnement, accès…'),
+          ),
+        ),
+      ]),
     ]);
   }
+
+  // ---------- Étape 5 : photos et contacts ----------
 
   Future<void> _pick() async {
     final picked = await ImagePicker().pickMultiImage(imageQuality: 85, maxWidth: 1920, maxHeight: 1920, limit: 30);
@@ -637,9 +699,10 @@ class _DepositScreenState extends State<DepositScreen> {
 
   Widget _stepPhotos() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _h('Photos', hint: 'Jusqu\'à 30 photos. Touchez une photo pour en faire la couverture.'),
+      FormSection(title: 'Photos', icon: Icons.photo_library_outlined, subtitle: 'Au moins $minPhotos photos, jusqu\'à 30. Touchez une photo pour en faire la couverture.', children: [
       GridView.builder(
         shrinkWrap: true,
+        padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8),
         itemCount: photos.length + 1,
@@ -705,12 +768,13 @@ class _DepositScreenState extends State<DepositScreen> {
           ).animate().fadeIn().scale(begin: const Offset(0.8, 0.8));
         },
       ),
-      _h('Contacts', hint: 'Numéros affichés sur l\'annonce'),
+      ]),
+      FormSection(title: 'Contacts', icon: Icons.phone_outlined, subtitle: 'Numéros affichés sur l\'annonce', children: [
       for (final c in contacts)
         Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+          decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: BorderRadius.circular(18)),
           child: Column(children: [
             Row(children: [
               Expanded(
@@ -752,30 +816,49 @@ class _DepositScreenState extends State<DepositScreen> {
           icon: const Icon(Icons.add_rounded),
           label: const Text('Ajouter un numéro'),
         ),
+    ]),
     ]);
   }
+
 }
 
-class _SiteHint extends StatelessWidget {
+class _CategoryTile extends StatelessWidget {
+  final Category category;
+  final bool selected;
+  final bool locked;
+  final VoidCallback onTap;
+  const _CategoryTile({required this.category, required this.selected, required this.locked, required this.onTap});
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () => launchUrl(Uri.parse('${AppConfig.siteUrl}/deposit'), mode: LaunchMode.externalApplication),
-        child: Container(
-          padding: const EdgeInsets.all(14),
+  Widget build(BuildContext context) {
+    final c = category;
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: locked ? 0.5 : 1,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: AppColors.secondary.withValues(alpha: 0.06),
+            color: selected ? c.color.withValues(alpha: 0.14) : AppColors.surfaceAlt,
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? c.color : Colors.transparent, width: 2),
           ),
-          child: const Row(children: [
-            Icon(Icons.info_outline_rounded, color: AppColors.secondary),
-            SizedBox(width: 10),
+          child: Row(children: [
+            Icon(locked ? Icons.lock_outline_rounded : c.icon, color: c.color, size: 22),
+            const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                'Hôtel, usine, chambre froide, immeuble… : ces fiches détaillées se déposent sur le site. Touchez ici pour l\'ouvrir.',
-                style: TextStyle(fontSize: 12.5, color: AppColors.secondary, height: 1.35),
-              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: AppColors.secondary, height: 1.15)),
+                if (locked) Text('Bientôt disponible', style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
+              ]),
             ),
           ]),
         ),
-      );
+      ),
+    );
+  }
 }

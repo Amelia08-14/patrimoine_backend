@@ -98,7 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18)),
               child: Row(children: [
                 for (final p in [false, true])
                   Expanded(
@@ -233,7 +233,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               activeColor: AppColors.primary,
-              title: const Text('J\'accepte les conditions générales d\'utilisation et la politique de confidentialité',
+              title: Text('J\'accepte les conditions générales d\'utilisation et la politique de confidentialité',
                   style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
             ),
             const SizedBox(height: 10),

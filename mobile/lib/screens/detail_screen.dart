@@ -85,7 +85,7 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => SafeArea(
         child: Padding(
@@ -94,7 +94,7 @@ class _DetailScreenState extends State<DetailScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Contacter l\'annonceur',
+              Text('Contacter l\'annonceur',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.secondary)),
               const SizedBox(height: 12),
               for (final c in contacts)
@@ -204,7 +204,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final owner = a.owner;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
@@ -305,8 +305,8 @@ class _DetailScreenState extends State<DetailScreen> {
               preferredSize: const Size.fromHeight(24),
               child: Container(
                 height: 26,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 ),
               ),
@@ -325,7 +325,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   ]),
                   const SizedBox(height: 12),
                   Text(a.title,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.25)),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.25)),
                   const SizedBox(height: 8),
                   Row(children: [
                     const Icon(Icons.location_on_rounded, color: AppColors.primary, size: 18),
@@ -333,7 +333,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     Expanded(
                       child: Text(
                         [a.street, a.location].where((e) => e.isNotEmpty).join(', '),
-                        style: const TextStyle(color: AppColors.textMuted),
+                        style: TextStyle(color: AppColors.textMuted),
                       ),
                     ),
                   ]),
@@ -344,7 +344,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
                   ),
                   if (a.priceType == 'NEGOTIABLE')
-                    const Text('Prix négociable', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                    Text('Prix négociable', style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
                   if (stats.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     Container(
@@ -362,8 +362,8 @@ class _DetailScreenState extends State<DetailScreen> {
                                 Icon(stats[i].$1, color: AppColors.primary, size: 22),
                                 const SizedBox(height: 6),
                                 Text(stats[i].$2,
-                                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary)),
-                                Text(stats[i].$3, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                                Text(stats[i].$3, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
                               ]),
                             ),
                           ],
@@ -380,7 +380,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         a.description,
                         maxLines: _expanded ? null : 4,
                         overflow: _expanded ? null : TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF4B5563), height: 1.55),
+                        style: TextStyle(color: AppColors.isDark ? const Color(0xFFC4D3D7) : const Color(0xFF4B5563), height: 1.55),
                       ),
                     ),
                     if (a.description.length > 180)
@@ -406,7 +406,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               decoration: BoxDecoration(
-                                color: i.isEven ? Colors.white : AppColors.background,
+                                color: i.isEven ? AppColors.surface : AppColors.background,
                                 borderRadius: i == 0
                                     ? const BorderRadius.vertical(top: Radius.circular(18))
                                     : i == chars.length - 1
@@ -416,11 +416,11 @@ class _DetailScreenState extends State<DetailScreen> {
                               child: Row(children: [
                                 Expanded(
                                     child: Text(chars[i].$1,
-                                        style: const TextStyle(color: AppColors.textMuted, fontSize: 13.5))),
+                                        style: TextStyle(color: AppColors.textMuted, fontSize: 13.5))),
                                 Flexible(
                                   child: Text(chars[i].$2,
                                       textAlign: TextAlign.end,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontWeight: FontWeight.w600, color: AppColors.secondary, fontSize: 13.5)),
                                 ),
                               ]),
@@ -445,7 +445,7 @@ class _DetailScreenState extends State<DetailScreen> {
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               const Icon(Icons.check_circle_rounded, size: 16, color: AppColors.primary),
                               const SizedBox(width: 6),
-                              Text(e, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.secondary)),
+                              Text(e, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.secondary)),
                             ]),
                           ),
                       ],
@@ -495,14 +495,14 @@ class _DetailScreenState extends State<DetailScreen> {
                             Text(owner.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary)),
                             const SizedBox(height: 2),
                             Row(children: [
                               Icon(owner.isPro ? Icons.verified_rounded : Icons.person_rounded,
                                   size: 14, color: owner.isPro ? AppColors.brandBlue : AppColors.textMuted),
                               const SizedBox(width: 4),
                               Text(owner.isPro ? 'Professionnel' : 'Particulier',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                             ]),
                           ]),
                         ),
@@ -518,8 +518,8 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
       bottomNavigationBar: Container(
         padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
           boxShadow: [BoxShadow(color: Color(0x1A003B4A), blurRadius: 20, offset: Offset(0, -6))],
         ),
         child: Row(children: [
@@ -604,7 +604,7 @@ class _H extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 26, bottom: 12),
-        child: Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+        child: Text(text, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.secondary)),
       );
 }
 
@@ -668,8 +668,8 @@ class _LinkTile extends StatelessWidget {
               child: Row(children: [
                 Icon(icon, color: AppColors.primary),
                 const SizedBox(width: 12),
-                Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary))),
-                const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                Expanded(child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary))),
+                Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
               ]),
             ),
           ),

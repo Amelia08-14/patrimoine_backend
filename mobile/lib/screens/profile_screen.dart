@@ -1,22 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../core/config.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'account_screens.dart';
+import 'info_screens.dart';
 import 'login_screen.dart';
+import 'my_researches_screen.dart';
 import 'my_announces_screen.dart';
 import 'notifications_screen.dart';
+import 'research_screen.dart';
 import 'shell.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  void _site(String path) =>
-      launchUrl(Uri.parse('${AppConfig.siteUrl}$path'), mode: LaunchMode.externalApplication);
+  void _open(BuildContext context, Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +47,7 @@ class ProfileScreen extends StatelessWidget {
                   decoration: const BoxDecoration(gradient: AppColors.primaryGradient, shape: BoxShape.circle),
                   child: CircleAvatar(
                     radius: 34,
-                    backgroundColor: AppColors.secondary,
+                    backgroundColor: AppColors.petrol,
                     backgroundImage: u.avatar != null ? NetworkImage(u.avatar!) : null,
                     child: u.avatar == null
                         ? Text(u.displayName.substring(0, 1).toUpperCase(),
@@ -100,16 +101,27 @@ class ProfileScreen extends StatelessWidget {
                 () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
           ]),
           _Group(children: [
-            _Item(Icons.manage_accounts_outlined, 'Mon profil', 'Informations et documents (sur le site)', () => _site('/profile/info')),
-            _Item(Icons.stars_outlined, 'Mes points', 'Boostez vos annonces (sur le site)', () => _site('/profile/points')),
-            _Item(Icons.bar_chart_rounded, 'Statistiques', 'Vues, appels, contacts (sur le site)', () => _site('/profile/stats')),
-            _Item(Icons.travel_explore_rounded, 'Confier une recherche', 'Nous cherchons pour vous', () => _site('/research')),
+            _Item(Icons.manage_accounts_outlined, 'Mes informations', 'Identité, coordonnées, mot de passe',
+                () => _open(context, const ProfileInfoScreen())),
+            _Item(Icons.stars_outlined, 'Mes points', '${u.points} points · acheter, historique', () => _open(context, const PointsScreen())),
+            _Item(Icons.bar_chart_rounded, 'Statistiques', 'Vues, appels, contacts', () => _open(context, const StatsScreen())),
           ]),
           _Group(children: [
-            _Item(Icons.help_outline_rounded, 'Aide et FAQ', null, () => _site('/faq')),
-            _Item(Icons.mail_outline_rounded, 'Nous contacter', null, () => _site('/contact')),
-            _Item(Icons.description_outlined, 'Conditions d\'utilisation', null, () => _site('/cgu')),
-            _Item(Icons.shield_outlined, 'Confidentialité', null, () => _site('/confidentialite')),
+            _Item(Icons.travel_explore_rounded, 'Confier une recherche', 'Décrivez le bien que vous cherchez',
+                () => _open(context, const ResearchScreen())),
+            _Item(Icons.manage_search_rounded, 'Mes recherches', 'Suivez vos recherches confiées',
+                () => _open(context, const MyResearchesScreen())),
+          ]),
+          const _ThemeGroup(),
+          _Group(children: [
+            _Item(Icons.help_outline_rounded, 'Aide et FAQ', null, () => _open(context, const FaqScreen())),
+            _Item(Icons.mail_outline_rounded, 'Nous contacter', null, () => _open(context, const ContactScreen())),
+            _Item(Icons.info_outline_rounded, 'À propos', null,
+                () => _open(context, const LegalScreen(page: 'A_PROPOS', title: 'À propos'))),
+            _Item(Icons.description_outlined, 'Conditions d\'utilisation', null,
+                () => _open(context, const LegalScreen(page: 'CGU', title: 'Conditions d\'utilisation'))),
+            _Item(Icons.shield_outlined, 'Confidentialité', null,
+                () => _open(context, const LegalScreen(page: 'CONFIDENTIALITE', title: 'Confidentialité'))),
           ]),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
@@ -130,7 +142,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Center(
+          Center(
             child: Text('Patrimoine Immobilier • v1.0.0', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           ),
         ],
@@ -167,10 +179,10 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: softShadow),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(22), boxShadow: softShadow),
         child: Column(children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const Divider(height: 1, indent: 64, color: AppColors.border),
+            if (i > 0) Divider(height: 1, indent: 64, color: AppColors.border),
             children[i],
           ],
         ]),
@@ -196,8 +208,72 @@ class _Item extends StatelessWidget {
           ),
           child: Icon(icon, color: AppColors.primary, size: 21),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary, fontSize: 14.5)),
-        subtitle: subtitle == null ? null : Text(subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary, fontSize: 14.5)),
+        subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        trailing: Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
       );
+}
+
+/// Apparence : clair, sombre ou comme le téléphone.
+class _ThemeGroup extends StatelessWidget {
+  const _ThemeGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<ThemeState>();
+    const modes = [
+      (ThemeMode.light, 'Clair', Icons.light_mode_outlined),
+      (ThemeMode.dark, 'Sombre', Icons.dark_mode_outlined),
+      (ThemeMode.system, 'Auto', Icons.brightness_auto_outlined),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(22), boxShadow: softShadow),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.palette_outlined, color: AppColors.primary, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Text('Apparence', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.secondary, fontSize: 14.5)),
+        ]),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            for (final m in modes)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => t.set(m.$1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: t.mode == m.$1 ? AppColors.primaryGradient : null,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(m.$3, size: 17, color: t.mode == m.$1 ? Colors.white : AppColors.textMuted),
+                      const SizedBox(width: 6),
+                      Text(m.$2,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            color: t.mode == m.$1 ? Colors.white : AppColors.textMuted,
+                          )),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

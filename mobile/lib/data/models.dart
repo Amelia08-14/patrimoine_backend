@@ -198,9 +198,10 @@ String formatPrice(Announce a) {
 }
 
 /// Prix court pour les petites cartes : 12,5 M DA / 1,2 Md DA.
-String formatPriceShort(Announce a) {
-  final p = a.price;
-  if (p <= 0) return 'Sur demande';
+String formatPriceShort(Announce a) => a.price <= 0 ? 'Sur demande' : formatAmountShort(a.price);
+
+/// Montant court : 12,5 M DA / 1,2 Md DA.
+String formatAmountShort(num p) {
   final f = NumberFormat('#,##0.#', 'fr');
   if (p >= 1e9) return '${f.format(p / 1e9)} Md DA';
   if (p >= 1e6) return '${f.format(p / 1e6)} M DA';

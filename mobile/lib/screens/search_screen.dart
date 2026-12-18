@@ -123,7 +123,7 @@ class SearchScreenState extends State<SearchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Rechercher',
+              Text('Rechercher',
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.secondary)),
               const SizedBox(height: 12),
               Row(
@@ -165,7 +165,7 @@ class SearchScreenState extends State<SearchScreen> {
                               top: 6,
                               child: Container(
                                 padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
+                                decoration: BoxDecoration(color: AppColors.secondary, shape: BoxShape.circle),
                                 child: Text('${filters.count}',
                                     style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
                               ),
@@ -222,7 +222,7 @@ class SearchScreenState extends State<SearchScreen> {
                 child: Text(
                   state.loading && state.all.isEmpty ? 'Chargement…' : '${results.length} annonce${results.length > 1 ? 's' : ''}',
                   key: ValueKey(results.length),
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textMuted),
                 ),
               ),
               const Spacer(),
@@ -235,7 +235,7 @@ class SearchScreenState extends State<SearchScreen> {
                   PopupMenuItem(value: 'price_asc', child: Text('Prix croissant')),
                   PopupMenuItem(value: 'price_desc', child: Text('Prix décroissant')),
                 ],
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(8),
                   child: Row(
                     children: [
@@ -310,7 +310,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
 
   Widget _label(String s) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 10),
-        child: Text(s, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary, fontSize: 15)),
+        child: Text(s, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary, fontSize: 15)),
       );
 
   @override
@@ -324,8 +324,8 @@ class _FiltersSheetState extends State<FiltersSheet> {
       maxChildSize: 0.95,
       minChildSize: 0.5,
       builder: (context, scroll) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
         ),
         child: Column(
@@ -336,7 +336,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
               padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
               child: Row(
                 children: [
-                  const Text('Filtres', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                  Text('Filtres', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.secondary)),
                   const Spacer(),
                   TextButton(
                     onPressed: () => setState(() {

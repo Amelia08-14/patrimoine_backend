@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/state.dart';
+import '../data/deposit_schema.dart';
 import '../core/theme.dart';
 import 'onboarding_screen.dart';
 import 'shell.dart';
@@ -28,6 +29,7 @@ class _SplashScreenState extends State<SplashScreen> {
     final prefs = await SharedPreferences.getInstance();
     await Future.wait([
       Geo.load(),
+      Opts.load(),
       auth.restore(),
       Future.delayed(const Duration(milliseconds: 1600)),
     ]);

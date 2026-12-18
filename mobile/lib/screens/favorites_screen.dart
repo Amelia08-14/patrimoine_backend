@@ -77,7 +77,7 @@ class FavoritesScreen extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(20, top + 12, 20, 8),
           child: Row(children: [
-            const Text('Mes favoris', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+            Text('Mes favoris', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.secondary)),
             const SizedBox(width: 10),
             if (favs.items.isNotEmpty)
               Container(

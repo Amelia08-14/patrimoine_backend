@@ -189,7 +189,7 @@ class _BarPainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
     canvas.drawShadow(path, const Color(0x55003B4A), 12, false);
-    canvas.drawPath(path, Paint()..color = Colors.white);
+    canvas.drawPath(path, Paint()..color = AppColors.surface);
   }
 
   @override

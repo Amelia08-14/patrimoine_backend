@@ -29,7 +29,7 @@ class NetImage extends StatelessWidget {
   Widget _placeholder() => Container(
         width: width,
         height: height,
-        color: const Color(0xFFE6F2F3),
+        color: AppColors.isDark ? const Color(0xFF0E3038) : const Color(0xFFE6F2F3),
         alignment: Alignment.center,
         child: Image.asset('assets/images/icon.png', width: 56, opacity: const AlwaysStoppedAnimation(0.35)),
       );
@@ -44,12 +44,12 @@ class SkeletonBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE3ECEE),
-      highlightColor: const Color(0xFFF7FBFB),
+      baseColor: AppColors.isDark ? const Color(0xFF0C2C34) : const Color(0xFFE3ECEE),
+      highlightColor: AppColors.isDark ? const Color(0xFF16424C) : const Color(0xFFF7FBFB),
       child: Container(
         width: width,
         height: height,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius)),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(radius)),
       ),
     );
   }
@@ -65,7 +65,7 @@ class GlassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.92),
+      color: AppColors.surface.withValues(alpha: 0.92),
       shape: const CircleBorder(),
       elevation: 0,
       child: InkWell(
@@ -105,7 +105,7 @@ class SectionTitle extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.secondary),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.secondary),
             ),
           ),
           if (action != null)
@@ -152,10 +152,10 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 20),
             Text(title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.secondary)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.secondary)),
             if (message != null) ...[
               const SizedBox(height: 8),
-              Text(message!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, height: 1.4)),
+              Text(message!, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, height: 1.4)),
             ],
             if (action != null) ...[const SizedBox(height: 22), action!],
           ],
@@ -190,7 +190,7 @@ class ChoicePill extends StatelessWidget {
         curve: Curves.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? color : Colors.white,
+          color: selected ? color : AppColors.surface,
           borderRadius: BorderRadius.circular(30),
           border: Border.all(color: selected ? color : AppColors.border),
           boxShadow: selected

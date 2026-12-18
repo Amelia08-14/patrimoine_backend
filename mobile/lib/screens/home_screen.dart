@@ -1,15 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../core/config.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../data/catalog.dart';
 import '../widgets/common.dart';
 import '../widgets/property_card.dart';
 import 'notifications_screen.dart';
+import 'research_screen.dart';
 import 'shell.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -69,9 +68,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           auth.isLoggedIn ? '${_greeting()}, ${auth.user!.firstName.isNotEmpty ? auth.user!.firstName : auth.user!.displayName} 👋' : '${_greeting()} 👋',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.secondary),
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.secondary),
                         ),
-                        const Text('Trouvez le bien idéal en Algérie',
+                        Text('Trouvez le bien idéal en Algérie',
                             style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
                       ],
                     ),
@@ -91,15 +90,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   height: 54,
                   padding: const EdgeInsets.only(left: 16, right: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: softShadow,
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                      Icon(Icons.search_rounded, color: AppColors.textMuted),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Text('Wilaya, commune, type de bien…',
                             style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
                       ),
@@ -176,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               maxLines: 2,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.secondary, height: 1.15)),
                         ],
                       ),
@@ -321,18 +320,17 @@ class _ResearchBanner extends StatelessWidget {
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 18)),
                   const Spacer(),
                   GestureDetector(
-                    onTap: () => launchUrl(Uri.parse('${AppConfig.siteUrl}/research'),
-                        mode: LaunchMode.externalApplication),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ResearchScreen())),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text('Démarrer',
-                              style: TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w700, fontSize: 13)),
+                              style: TextStyle(color: AppColors.petrol, fontWeight: FontWeight.w700, fontSize: 13)),
                           SizedBox(width: 6),
-                          Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.secondary),
+                          Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.petrol),
                         ],
                       ),
                     ),
@@ -377,11 +375,11 @@ class _BellButtonState extends State<_BellButton> {
       child: Container(
         width: 46,
         height: 46,
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: softShadow),
+        decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, boxShadow: softShadow),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Icon(Icons.notifications_none_rounded, color: AppColors.secondary),
+            Icon(Icons.notifications_none_rounded, color: AppColors.secondary),
             if (unread > 0)
               Positioned(
                 right: 11,
